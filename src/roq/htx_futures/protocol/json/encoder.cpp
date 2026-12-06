@@ -164,7 +164,7 @@ std::string_view Encoder::create_order_ws(
       std::back_inserter(buffer),
       R"({{)"
       R"("op":"{}",)"
-      R"("cid":"{}:{}:1",)"
+      R"("cid":"{}:{}:1:0",)"
       R"("data":{{)"
       R"("contract_code":"{}",)"
       R"("client_order_id":"{}",)"
@@ -225,7 +225,7 @@ std::string_view Encoder::cancel_order_ws(
       std::back_inserter(buffer),
       R"({{)"
       R"("op":"{}",)"
-      R"("cid":"{}:{}:{}",)"
+      R"("cid":"{}:{}:{}:0",)"
       R"("data":{{)"
       R"("contract_code":"{}")"sv,
       op,
@@ -266,7 +266,7 @@ std::string_view Encoder::cancel_all_orders_ws(
       std::back_inserter(buffer),
       R"({{)"
       R"("op":"{}",)"
-      R"("cid":"{}:{}:0",)"
+      R"("cid":"{}:{}:0:1",)"
       R"("data":{{)"
       R"("contract_code":"{}")"
       R"(}})"
@@ -278,7 +278,7 @@ std::string_view Encoder::cancel_all_orders_ws(
   return buffer;
 }
 
-std::tuple<RequestType, std::string_view, uint32_t> Encoder::split_cid(std::string_view const &cid) {
+std::tuple<RequestType, std::string_view, uint32_t, bool> Encoder::split_cid(std::string_view const &cid) {
   assert(!std::empty(cid));
   auto pos_1 = cid.find(':');
   if (pos_1 != std::string_view::npos) {
@@ -298,12 +298,16 @@ std::tuple<RequestType, std::string_view, uint32_t> Encoder::split_cid(std::stri
     if (pos_2 != std::string_view::npos) {
       auto request_id = cid.substr(pos_1, pos_2 - pos_1);
       ++pos_2;
-      auto version = cid.substr(pos_2);
+      auto pos_3 = cid.find(':', pos_2);
+      auto version = cid.substr(pos_2, pos_3 - pos_2);
       auto version_2 = utils::charconv::from_chars<uint32_t>(version);
+      ++pos_3;
+      auto multiple = cid[pos_3] == '1';
       return {
           request_type,
           request_id,
           version_2,
+          multiple,
       };
     }
   }
@@ -367,6 +371,69 @@ std::string_view Encoder::create_order_v5(
 
 // WS
 
+// {"op":"create_cross_batchorder","cid":"P:577023702256844801:1","data":{"orders_data":[{"op":"place_order","cid":"P:577024310751350983:1","data":{"contract_code":"ETH-USDT","margin_mode":"cross","client_order_id":"577024310751350983","side":"buy","type":"limit","volume":"1","reduce_only":0,"time_in_force":"gtc","position_side":"long","price":"1000.00"},{"op":"place_order","cid":"P:577024310751350984:1","data":{"contract_code":"ETH-USDT","margin_mode":"cross","client_order_id":"577024310751350984","side":"buy","type":"limit","volume":"1","reduce_only":0,"time_in_force":"gtc","position_side":"long","price":"1000.00"}]}
+
+std::string_view Encoder::batch_order_ws_v5(std::string &buffer, server::oms::Batch const &batch, roq::MarginMode default_margin_mode) {
+  buffer.clear();
+  fmt::format_to(
+      std::back_inserter(buffer),
+      R"({{)"
+      R"("op":"place_batch_orders",)"
+      R"("cid":"{}:{}:1:1",)"
+      R"("data":[)"sv,
+      OP_CREATE_ORDER,
+      batch.request_id);
+  for (auto &item : batch.create_request) {
+    auto &[order, ref_data, create_order, request_id] = item;
+    if (!std::empty(buffer) && buffer.back() != '[') {
+      fmt::format_to(std::back_inserter(buffer), R"(,)"sv);
+    }
+    auto margin_mode = [&]() -> protocol::json::MarginMode {
+      if (create_order.margin_mode == roq::MarginMode{}) {
+        return map(default_margin_mode).template get<protocol::json::MarginMode>();
+      }
+      return map(create_order.margin_mode).template get<protocol::json::MarginMode>();
+    }();
+    auto side = map(create_order.side).template get<protocol::json::Direction>();
+    auto type = map(create_order.order_type, create_order.execution_instructions).template get<protocol::json::OrderType>();
+    auto reduce_only = create_order.execution_instructions.has(ExecutionInstruction::DO_NOT_INCREASE);
+    fmt::format_to(
+        std::back_inserter(buffer),
+        R"({{)"
+        R"("contract_code":"{}",)"
+        R"("margin_mode":"{}",)"
+        R"("client_order_id":"{}",)"
+        R"("side":"{}",)"
+        R"("type":"{}",)"
+        R"("volume":"{}",)"
+        R"("reduce_only":{})"sv,
+        create_order.symbol,
+        margin_mode.as_raw_text(),
+        request_id,
+        side.as_raw_text(),
+        type.as_raw_text(),
+        Decimal{create_order.quantity, ref_data.quantity.precision},
+        reduce_only ? 1 : 0);
+    if (create_order.order_type != roq::OrderType::MARKET && create_order.time_in_force != roq::TimeInForce{}) {
+      auto time_in_force = map(create_order.time_in_force).template get<protocol::json::TimeInForce>();
+      fmt::format_to(std::back_inserter(buffer), R"(,"time_in_force":"{}")"sv, time_in_force.as_raw_text());
+    }
+    if (create_order.position_effect != PositionEffect{}) {
+      auto position_side = map(create_order.position_effect).template get<protocol::json::PositionSide>();
+      fmt::format_to(std::back_inserter(buffer), R"(,"position_side":"{}")"sv, position_side.as_raw_text());
+    }
+    if (!std::isnan(create_order.price)) {
+      fmt::format_to(std::back_inserter(buffer), R"(,"price":"{}")"sv, Decimal{create_order.price, ref_data.price.precision});
+    }
+    fmt::format_to(std::back_inserter(buffer), R"(}})"sv);
+  }
+  fmt::format_to(
+      std::back_inserter(buffer),
+      R"(])"
+      R"(}})"sv);
+  return buffer;
+}
+
 std::string_view Encoder::create_order_ws_v5(
     std::string &buffer,
     CreateOrder const &create_order,
@@ -388,7 +455,7 @@ std::string_view Encoder::create_order_ws_v5(
       std::back_inserter(buffer),
       R"({{)"
       R"("op":"place_order",)"
-      R"("cid":"{}:{}:1",)"
+      R"("cid":"{}:{}:1:0",)"
       R"("data":{{)"
       R"("contract_code":"{}",)"
       R"("margin_mode":"{}",)"
@@ -436,7 +503,7 @@ std::string_view Encoder::cancel_order_ws_v5(
       std::back_inserter(buffer),
       R"({{)"
       R"("op":"cancel_order",)"
-      R"("cid":"{}:{}:{}",)"
+      R"("cid":"{}:{}:{}:0",)"
       R"("data":{{)"
       R"("contract_code":"{}")"sv,
       OP_CANCEL_ORDER,
@@ -462,7 +529,7 @@ std::string_view Encoder::cancel_all_orders_ws_v5(
       std::back_inserter(buffer),
       R"({{)"
       R"("op":"cancel_all_orders",)"
-      R"("cid":"{}:{}:0",)"
+      R"("cid":"{}:{}:0:1",)"
       R"("data":{{)"
       R"("contract_code":"{}")"
       R"(}})"

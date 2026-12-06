@@ -304,7 +304,7 @@ void OrderEntryWS1::operator()(Trace<protocol::json::Auth> const &event) {
 void OrderEntryWS1::operator()(Trace<protocol::json::Response> const &event) {
   auto &[trace_info, response] = event;
   log::info<2>("response={}"sv, response);
-  auto [request_type, request_id, version] = protocol::json::Encoder::split_cid(response.cid);
+  auto [request_type, request_id, version, multiple] = protocol::json::Encoder::split_cid(response.cid);
   log::info<4>(R"(request_type={}, request_id="{}", version={})"sv, request_type, request_id, version);
   if (request_type == RequestType::UNDEFINED) {  // note! cancel-all-orders
     return;

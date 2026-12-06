@@ -33,9 +33,10 @@ auto const NAME = "om"sv;
 auto const SUPPORTS = Mask<SupportType>{};
 
 auto const SUPPORTS_WSAPI = Mask{
+    SupportType::ORDER_ACK,
+    SupportType::BATCH_ORDER,
     SupportType::CREATE_ORDER,
     SupportType::CANCEL_ORDER,
-    SupportType::ORDER_ACK,
 };
 
 size_t const MAX_DECODE_BUFFER_DEPTH = 1;
@@ -167,8 +168,13 @@ void OrderEntryWS5::operator()(Trace<ConnectionStatus> const &event, std::string
 
 // server::OrderActionStream
 
-void OrderEntryWS5::operator()(Trace<server::oms::Batch> const &) {
-  throw server::oms::NotSupported{"not supported"sv};
+void OrderEntryWS5::operator()(Trace<server::oms::Batch> const &event) {
+  profile_.create_order([&]() {
+    auto &[trace_info, batch] = event;
+    auto message = protocol::json::Encoder::batch_order_ws_v5(encode_buffer_, batch, account_.margin_mode);
+    log::debug_info<2>(R"(message="{}")"sv, message);
+    (*connection_).send_text(message);
+  });
 }
 
 void OrderEntryWS5::operator()(
@@ -317,7 +323,7 @@ void OrderEntryWS5::operator()(Trace<protocol::json::Sub> const &) {
 void OrderEntryWS5::operator()(Trace<protocol::json::Response5> const &event) {
   auto &[trace_info, response] = event;
   log::info<2>("response={}"sv, response);
-  auto [request_type, request_id, version] = protocol::json::Encoder::split_cid(response.cid);
+  auto [request_type, request_id, version, multiple] = protocol::json::Encoder::split_cid(response.cid);
   log::info<4>(R"(request_type={}, request_id="{}", version={})"sv, request_type, request_id, version);
   auto request_status = response.code == 200 ? RequestStatus::ACCEPTED : RequestStatus::REJECTED;
   auto helper = [&](Error error, std::string_view const &text, std::string_view const &external_order_id, std::string_view const &client_order_id) {
@@ -339,7 +345,7 @@ void OrderEntryWS5::operator()(Trace<protocol::json::Response5> const &event) {
   };
   switch (request_type) {
     using enum RequestType;
-    case UNDEFINED: {  // note! cancel-all-orders
+    case UNDEFINED: {
       protocol::json::Response5Multiple data{response.data, decode_buffer_};
       auto cancel_all_orders_ack = CancelAllOrdersAck{
           .stream_id = stream_id,
@@ -370,13 +376,23 @@ void OrderEntryWS5::operator()(Trace<protocol::json::Response5> const &event) {
     case CREATE_ORDER:
     case MODIFY_ORDER:
     case CANCEL_ORDER:
-      if (response.code != 200) {
-        auto error = map(response.code).template get<Error>();
-        if (std::empty(response.data)) {
-          helper(error, response.message, {}, {});
-        } else if (shared_.settings.oms.allow_unsafe_order_ack) {
-          protocol::json::Response5Single data{response.data};
-          helper(error, response.message, data.order_id, data.client_order_id);
+      if (multiple) {
+        protocol::json::Response5Multiple data{response.data, decode_buffer_};
+        for (auto &item : data.data) {
+          if (item.code != 200) {
+            auto error = map(item.code).template get<Error>();
+            helper(error, item.message, {}, item.client_order_id);
+          }
+        }
+      } else {
+        if (response.code != 200) {
+          auto error = map(response.code).template get<Error>();
+          if (std::empty(response.data)) {
+            helper(error, response.message, {}, {});
+          } else if (shared_.settings.oms.allow_unsafe_order_ack) {
+            protocol::json::Response5Single data{response.data};
+            helper(error, response.message, data.order_id, data.client_order_id);
+          }
         }
       }
       break;

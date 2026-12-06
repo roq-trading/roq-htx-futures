@@ -12,6 +12,7 @@
 
 #include "roq/request_type.hpp"
 
+#include "roq/server/oms/batch.hpp"
 #include "roq/server/oms/order.hpp"
 #include "roq/server/oms/ref_data.hpp"
 
@@ -56,7 +57,7 @@ struct Encoder final {
   static std::string_view cancel_all_orders_ws(
       std::string &buffer, CancelAllOrders const &, std::string_view const &request_id, std::string_view const &symbol, roq::MarginMode);
 
-  static std::tuple<RequestType, std::string_view, uint32_t> split_cid(std::string_view const &cid);
+  static std::tuple<RequestType, std::string_view, uint32_t, bool> split_cid(std::string_view const &cid);
 
   // --- v5 ---
 
@@ -65,6 +66,8 @@ struct Encoder final {
       std::string &buffer, CreateOrder const &, server::oms::Order const &, server::oms::RefData const &, std::string_view const &request_id, roq::MarginMode);
 
   // WS
+  static std::string_view batch_order_ws_v5(std::string &buffer, server::oms::Batch const &, roq::MarginMode);
+
   static std::string_view create_order_ws_v5(
       std::string &buffer, CreateOrder const &, server::oms::Order const &, server::oms::RefData const &, std::string_view const &request_id, roq::MarginMode);
 

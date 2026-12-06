@@ -191,3 +191,87 @@ TEST_CASE("cancel_all_orders_ack_2", "[json_response_5]") {
   value_type obj{message};
   helper(obj);
 }
+
+TEST_CASE("batch_order_ack", "[json_response_5]") {
+  auto message = R"({)"
+                 R"("code":200,)"
+                 R"("message":"Success",)"
+                 R"("data":[{)"
+                 R"("code":200,)"
+                 R"("message":"Success",)"
+                 R"("order_id":"1579170445190316033",)"
+                 R"("client_order_id":"577024310812416786")"
+                 R"(},{)"
+                 R"("code":200,)"
+                 R"("message":"Success",)"
+                 R"("order_id":"1579170445190316034",)"
+                 R"("client_order_id":"577024310812416787")"
+                 R"(})"
+                 R"(],)"
+                 R"("ts":1796545173733,)"
+                 R"("cid":"P:577023702256844801:1",)"
+                 R"("rate_limit":{)"
+                 R"("limit":"72",)"
+                 R"("interval":"3000",)"
+                 R"("remaining":"71",)"
+                 R"("reset":"1796545176700")"
+                 R"(})"
+                 R"(})";
+  auto helper = [&](value_type &obj) {
+    CHECK(obj.code == 200);
+    REQUIRE(!std::empty(obj.data));
+    REQUIRE(obj.data[0] == '[');
+    core::json::BufferStack buffers{8192, 1};
+    protocol::json::Response5Multiple data{obj.data, buffers};
+    REQUIRE(std::size(data.data) == 2);
+    auto &d0 = data.data[0];
+    CHECK(d0.code == 200);
+    CHECK(d0.message == "Success"sv);
+    CHECK(d0.order_id == "1579170445190316033"sv);
+    CHECK(d0.client_order_id == "577024310812416786"sv);
+  };
+  value_type obj{message};
+  helper(obj);
+}
+
+TEST_CASE("batch_order_ack_bad_good", "[json_response_5]") {
+  auto message = R"({)"
+                 R"("code":200,)"
+                 R"("message":"Success",)"
+                 R"("data":[{)"
+                 R"("code":1047,)"
+                 R"("message":"Insufficient margin available.",)"
+                 R"("order_id":null,)"
+                 R"("client_order_id":"577024310814846207")"
+                 R"(},{)"
+                 R"("code":200,)"
+                 R"("message":"Success",)"
+                 R"("order_id":"1579171438454566913",)"
+                 R"("client_order_id":"577024310814846208")"
+                 R"(})"
+                 R"(],)"
+                 R"("ts":1796545410519,)"
+                 R"("cid":"P:577023702256844801:1",)"
+                 R"("rate_limit":{)"
+                 R"("limit":"72",)"
+                 R"("interval":"3000",)"
+                 R"("remaining":"71",)"
+                 R"("reset":"1796545413513")"
+                 R"(})"
+                 R"(})";
+  auto helper = [&](value_type &obj) {
+    CHECK(obj.code == 200);
+    REQUIRE(!std::empty(obj.data));
+    REQUIRE(obj.data[0] == '[');
+    core::json::BufferStack buffers{8192, 1};
+    protocol::json::Response5Multiple data{obj.data, buffers};
+    REQUIRE(std::size(data.data) == 2);
+    auto &d0 = data.data[0];
+    CHECK(d0.code == 1047);
+    CHECK(d0.message == "Insufficient margin available."sv);
+    CHECK(d0.order_id == ""sv);
+    CHECK(d0.client_order_id == "577024310814846207"sv);
+  };
+  value_type obj{message};
+  helper(obj);
+}
