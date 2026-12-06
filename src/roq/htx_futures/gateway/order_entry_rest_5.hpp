@@ -54,21 +54,9 @@ struct OrderEntryREST5 final : public Base<OrderEntryREST5>, public server::Orde
 
   void operator()(Trace<server::oms::Batch> const &) override;
 
-  void operator()(Trace<CreateOrder> const &, server::oms::Order const &, server::oms::RefData const &, std::string_view const &request_id) override;
-
-  void operator()(
-      Trace<ModifyOrder> const &,
-      server::oms::Order const &,
-      server::oms::RefData const &,
-      std::string_view const &request_id,
-      std::string_view const &previous_request_id) override;
-
-  void operator()(
-      Trace<CancelOrder> const &,
-      server::oms::Order const &,
-      server::oms::RefData const &,
-      std::string_view const &request_id,
-      std::string_view const &previous_request_id) override;
+  void operator()(Trace<server::oms::Create> const &) override;
+  void operator()(Trace<server::oms::Modify> const &) override;
+  void operator()(Trace<server::oms::Cancel> const &) override;
 
   void operator()(Trace<CancelAllOrders> const &, std::string_view const &request_id) override;
 
@@ -93,18 +81,13 @@ struct OrderEntryREST5 final : public Base<OrderEntryREST5>, public server::Orde
 
   // create-order
 
-  void create_order(Trace<CreateOrder> const &, server::oms::Order const &, server::oms::RefData const &, std::string_view const &request_id);
+  void create_order(Trace<server::oms::Create> const &);
   void create_order_ack(Trace<web::rest::Response> const &, uint8_t user_id, uint64_t order_id, uint32_t version);
   void operator()(Trace<protocol::json::PlaceOrderAck5> const &, uint8_t user_id, uint64_t order_id, uint32_t version);
 
   // cancel-order
 
-  void cancel_order(
-      Trace<CancelOrder> const &,
-      server::oms::Order const &,
-      server::oms::RefData const &,
-      std::string_view const &request_id,
-      std::string_view const &previous_request_id);
+  void cancel_order(Trace<server::oms::Cancel> const &);
   void cancel_order_ack(Trace<web::rest::Response> const &, uint8_t user_id, uint64_t order_id, uint32_t version);
   void operator()(Trace<protocol::json::CancelOrderAck5> const &, uint8_t user_id, uint64_t order_id, uint32_t version);
 

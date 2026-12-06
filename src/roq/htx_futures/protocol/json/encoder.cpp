@@ -60,13 +60,10 @@ std::string_view Encoder::create_order_info_query(
 // lever_rate
 // self_match_prevent
 // stop-loss ??? => sl_
-std::string_view Encoder::create_order(
-    std::string &buffer,
-    CreateOrder const &create_order,
-    server::oms::Order const &,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id) {
+std::string_view Encoder::create_order(std::string &buffer, Trace<server::oms::Create> const &event) {
   buffer.clear();
+  auto &[trace_info, create] = event;
+  auto &[order, ref_data, create_order, request_id] = create;
   auto direction = map(create_order.side).template get<protocol::json::Direction>();
   auto order_price_type =
       map(create_order.order_type, create_order.time_in_force, create_order.execution_instructions).template get<protocol::json::OrderPriceType>();
@@ -99,14 +96,10 @@ std::string_view Encoder::create_order(
   return buffer;
 }
 
-std::string_view Encoder::cancel_order(
-    std::string &buffer,
-    CancelOrder const &,
-    server::oms::Order const &order,
-    server::oms::RefData const &,
-    [[maybe_unused]] std::string_view const &request_id,
-    [[maybe_unused]] std::string_view const &previous_request_id) {
+std::string_view Encoder::cancel_order(std::string &buffer, Trace<server::oms::Cancel> const &event) {
   buffer.clear();
+  auto &[trace_info, cancel] = event;
+  auto &[order, ref_data, cancel_order, request_id, previous_request_id] = cancel;
   fmt::format_to(
       std::back_inserter(buffer),
       R"({{)"
@@ -135,13 +128,9 @@ std::string_view Encoder::cancel_all_orders(
 
 // WS
 
-std::string_view Encoder::create_order_ws(
-    std::string &buffer,
-    CreateOrder const &create_order,
-    server::oms::Order const &,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    roq::MarginMode margin_mode) {
+std::string_view Encoder::create_order_ws(std::string &buffer, Trace<server::oms::Create> const &event, roq::MarginMode margin_mode) {
+  auto &[trace_info, create] = event;
+  auto &[order, ref_data, create_order, request_id] = create;
   auto op = [&]() -> std::string_view {
     switch (margin_mode) {
       using enum roq::MarginMode;
@@ -198,14 +187,9 @@ std::string_view Encoder::create_order_ws(
   return buffer;
 }
 
-std::string_view Encoder::cancel_order_ws(
-    std::string &buffer,
-    CancelOrder const &cancel_order,
-    server::oms::Order const &order,
-    server::oms::RefData const &,
-    std::string_view const &request_id,
-    [[maybe_unused]] std::string_view const &previous_request_id,
-    roq::MarginMode margin_mode) {
+std::string_view Encoder::cancel_order_ws(std::string &buffer, Trace<server::oms::Cancel> const &event, roq::MarginMode margin_mode) {
+  auto &[trace_info, cancel] = event;
+  auto &[order, ref_data, cancel_order, request_id, previous_request_id] = cancel;
   auto op = [&]() -> std::string_view {
     switch (margin_mode) {
       using enum roq::MarginMode;
@@ -318,13 +302,9 @@ std::tuple<RequestType, std::string_view, uint32_t, bool> Encoder::split_cid(std
 
 // REST
 
-std::string_view Encoder::create_order_v5(
-    std::string &buffer,
-    CreateOrder const &create_order,
-    server::oms::Order const &,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    roq::MarginMode default_margin_mode) {
+std::string_view Encoder::create_order_v5(std::string &buffer, Trace<server::oms::Create> const &event, roq::MarginMode default_margin_mode) {
+  auto &[trace_info, create] = event;
+  auto &[order, ref_data, create_order, request_id] = create;
   buffer.clear();
   auto margin_mode = [&]() -> protocol::json::MarginMode {
     if (create_order.margin_mode == roq::MarginMode{}) {
@@ -383,7 +363,7 @@ std::string_view Encoder::batch_order_ws_v5(std::string &buffer, server::oms::Ba
       R"("data":[)"sv,
       OP_CREATE_ORDER,
       batch.request_id);
-  for (auto &item : batch.create_request) {
+  for (auto &item : batch.create) {
     auto &[order, ref_data, create_order, request_id] = item;
     if (!std::empty(buffer) && buffer.back() != '[') {
       fmt::format_to(std::back_inserter(buffer), R"(,)"sv);
@@ -434,13 +414,9 @@ std::string_view Encoder::batch_order_ws_v5(std::string &buffer, server::oms::Ba
   return buffer;
 }
 
-std::string_view Encoder::create_order_ws_v5(
-    std::string &buffer,
-    CreateOrder const &create_order,
-    server::oms::Order const &,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    roq::MarginMode default_margin_mode) {
+std::string_view Encoder::create_order_ws_v5(std::string &buffer, Trace<server::oms::Create> const &event, roq::MarginMode default_margin_mode) {
+  auto &[trace_info, create] = event;
+  auto &[order, ref_data, create_order, request_id] = create;
   buffer.clear();
   auto margin_mode = [&]() -> protocol::json::MarginMode {
     if (create_order.margin_mode == roq::MarginMode{}) {
@@ -491,13 +467,9 @@ std::string_view Encoder::create_order_ws_v5(
   return buffer;
 }
 
-std::string_view Encoder::cancel_order_ws_v5(
-    std::string &buffer,
-    CancelOrder const &cancel_order,
-    server::oms::Order const &order,
-    server::oms::RefData const &,
-    std::string_view const &request_id,
-    [[maybe_unused]] std::string_view const &previous_request_id) {
+std::string_view Encoder::cancel_order_ws_v5(std::string &buffer, Trace<server::oms::Cancel> const &event) {
+  auto &[trace_info, cancel] = event;
+  auto &[order, ref_data, cancel_order, request_id, previous_request_id] = cancel;
   buffer.clear();
   fmt::format_to(
       std::back_inserter(buffer),

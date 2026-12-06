@@ -163,27 +163,16 @@ void OrderEntryREST1::operator()(Trace<server::oms::Batch> const &) {
   throw server::oms::NotSupported{"not supported"sv};
 }
 
-void OrderEntryREST1::operator()(
-    Trace<CreateOrder> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
-  create_order(event, order, ref_data, request_id);
+void OrderEntryREST1::operator()(Trace<server::oms::Create> const &event) {
+  create_order(event);
 }
 
-void OrderEntryREST1::operator()(
-    Trace<ModifyOrder> const &,
-    server::oms::Order const &,
-    server::oms::RefData const &,
-    [[maybe_unused]] std::string_view const &request_id,
-    [[maybe_unused]] std::string_view const &previous_request_id) {
+void OrderEntryREST1::operator()(Trace<server::oms::Modify> const &) {
   throw server::oms::NotSupported{"not supported"sv};
 }
 
-void OrderEntryREST1::operator()(
-    Trace<CancelOrder> const &event,
-    server::oms::Order const &order,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    std::string_view const &previous_request_id) {
-  cancel_order(event, order, ref_data, request_id, previous_request_id);
+void OrderEntryREST1::operator()(Trace<server::oms::Cancel> const &event) {
+  cancel_order(event);
 }
 
 void OrderEntryREST1::operator()(Trace<CancelAllOrders> const &event, std::string_view const &request_id) {
@@ -327,13 +316,13 @@ void OrderEntryREST1::operator()(Trace<protocol::json::OpenOrdersAck> const &eve
 
 // create-order
 
-void OrderEntryREST1::create_order(
-    Trace<CreateOrder> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
+void OrderEntryREST1::create_order(Trace<server::oms::Create> const &event) {
   profile_.create_order([&]() {
     if (!ready()) {
       throw server::oms::NotReady{"not ready"sv};
     }
-    auto &[trace_info, create_order] = event;
+    auto &[trace_info, create] = event;
+    auto &[order, ref_data, create_order, request_id] = create;
     auto method = web::http::Method::POST;
     auto path = [&]() -> std::string_view {
       switch (account_.margin_mode) {
@@ -350,7 +339,7 @@ void OrderEntryREST1::create_order(
       log::fatal("Unexpected"sv);
     }();
     auto query = account_.create_query(trace_info, method, path);
-    auto body = protocol::json::Encoder::create_order(encode_buffer_, create_order, order, ref_data, request_id);
+    auto body = protocol::json::Encoder::create_order(encode_buffer_, event);
     auto request = web::rest::Request{
         .method = method,
         .path = path,
@@ -415,17 +404,13 @@ void OrderEntryREST1::operator()(
 
 // cancel_order
 
-void OrderEntryREST1::cancel_order(
-    Trace<CancelOrder> const &event,
-    server::oms::Order const &order,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    [[maybe_unused]] std::string_view const &previous_request_id) {
+void OrderEntryREST1::cancel_order(Trace<server::oms::Cancel> const &event) {
   profile_.cancel_order([&]() {
     if (!ready()) {
       throw server::oms::NotReady{"not ready"sv};
     }
-    auto &[trace_info, cancel_order] = event;
+    auto &[trace_info, cancel] = event;
+    auto &[order, ref_data, cancel_order, request_id, previous_request_id] = cancel;
     auto method = web::http::Method::POST;
     auto path = [&]() -> std::string_view {
       switch (account_.margin_mode) {
@@ -442,7 +427,7 @@ void OrderEntryREST1::cancel_order(
       log::fatal("Unexpected"sv);
     }();
     auto query = account_.create_query(trace_info, method, path);
-    auto body = protocol::json::Encoder::cancel_order(encode_buffer_, cancel_order, order, ref_data, request_id, previous_request_id);
+    auto body = protocol::json::Encoder::cancel_order(encode_buffer_, event);
     auto request = web::rest::Request{
         .method = method,
         .path = path,

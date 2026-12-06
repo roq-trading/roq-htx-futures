@@ -13,8 +13,9 @@
 #include "roq/request_type.hpp"
 
 #include "roq/server/oms/batch.hpp"
-#include "roq/server/oms/order.hpp"
-#include "roq/server/oms/ref_data.hpp"
+#include "roq/server/oms/cancel.hpp"
+#include "roq/server/oms/create.hpp"
+#include "roq/server/oms/modify.hpp"
 
 namespace roq {
 namespace htx_futures {
@@ -28,31 +29,16 @@ struct Encoder final {
   static std::string_view create_order_info_query(
       std::string &buffer, std::string_view const &client_order_id, std::string_view const &external_order_id, std::string_view const &symbol, roq::MarginMode);
 
-  static std::string_view create_order(
-      std::string &buffer, CreateOrder const &, server::oms::Order const &, server::oms::RefData const &, std::string_view const &request_id);
+  static std::string_view create_order(std::string &buffer, Trace<server::oms::Create> const &);
 
-  static std::string_view cancel_order(
-      std::string &buffer,
-      CancelOrder const &,
-      server::oms::Order const &,
-      server::oms::RefData const &,
-      std::string_view const &request_id,
-      std::string_view const &previous_request_id);
+  static std::string_view cancel_order(std::string &buffer, Trace<server::oms::Cancel> const &);
 
   static std::string_view cancel_all_orders(std::string &buffer, CancelAllOrders const &, std::string_view const &request_id, std::string_view const &symbol);
 
   // WS
-  static std::string_view create_order_ws(
-      std::string &buffer, CreateOrder const &, server::oms::Order const &, server::oms::RefData const &, std::string_view const &request_id, roq::MarginMode);
+  static std::string_view create_order_ws(std::string &buffer, Trace<server::oms::Create> const &, roq::MarginMode);
 
-  static std::string_view cancel_order_ws(
-      std::string &buffer,
-      CancelOrder const &,
-      server::oms::Order const &,
-      server::oms::RefData const &,
-      std::string_view const &request_id,
-      std::string_view const &previous_request_id,
-      roq::MarginMode);
+  static std::string_view cancel_order_ws(std::string &buffer, Trace<server::oms::Cancel> const &, roq::MarginMode);
 
   static std::string_view cancel_all_orders_ws(
       std::string &buffer, CancelAllOrders const &, std::string_view const &request_id, std::string_view const &symbol, roq::MarginMode);
@@ -62,22 +48,14 @@ struct Encoder final {
   // --- v5 ---
 
   // REST
-  static std::string_view create_order_v5(
-      std::string &buffer, CreateOrder const &, server::oms::Order const &, server::oms::RefData const &, std::string_view const &request_id, roq::MarginMode);
+  static std::string_view create_order_v5(std::string &buffer, Trace<server::oms::Create> const &, roq::MarginMode);
 
   // WS
   static std::string_view batch_order_ws_v5(std::string &buffer, server::oms::Batch const &, roq::MarginMode);
 
-  static std::string_view create_order_ws_v5(
-      std::string &buffer, CreateOrder const &, server::oms::Order const &, server::oms::RefData const &, std::string_view const &request_id, roq::MarginMode);
+  static std::string_view create_order_ws_v5(std::string &buffer, Trace<server::oms::Create> const &, roq::MarginMode);
 
-  static std::string_view cancel_order_ws_v5(
-      std::string &buffer,
-      CancelOrder const &,
-      server::oms::Order const &,
-      server::oms::RefData const &,
-      std::string_view const &request_id,
-      std::string_view const &previous_request_id);
+  static std::string_view cancel_order_ws_v5(std::string &buffer, Trace<server::oms::Cancel> const &);
 
   static std::string_view cancel_all_orders_ws_v5(
       std::string &buffer, CancelAllOrders const &, std::string_view const &request_id, std::string_view const &symbol);

@@ -163,35 +163,21 @@ void OrderEntryWS1::operator()(Trace<server::oms::Batch> const &) {
   throw server::oms::NotSupported{"not supported"sv};
 }
 
-void OrderEntryWS1::operator()(
-    Trace<CreateOrder> const &event, server::oms::Order const &order, server::oms::RefData const &ref_data, std::string_view const &request_id) {
+void OrderEntryWS1::operator()(Trace<server::oms::Create> const &event) {
   profile_.create_order([&]() {
-    auto &[trace_info, create_order] = event;
-    auto message = protocol::json::Encoder::create_order_ws(encode_buffer_, create_order, order, ref_data, request_id, account_.margin_mode);
+    auto message = protocol::json::Encoder::create_order_ws(encode_buffer_, event, account_.margin_mode);
     log::debug_info<2>(R"(message="{}")"sv, message);
     (*connection_).send_text(message);
   });
 }
 
-void OrderEntryWS1::operator()(
-    Trace<ModifyOrder> const &,
-    server::oms::Order const &,
-    server::oms::RefData const &,
-    [[maybe_unused]] std::string_view const &request_id,
-    [[maybe_unused]] std::string_view const &previous_request_id) {
+void OrderEntryWS1::operator()(Trace<server::oms::Modify> const &) {
   throw server::oms::NotSupported{"not supported"sv};
 }
 
-void OrderEntryWS1::operator()(
-    Trace<CancelOrder> const &event,
-    server::oms::Order const &order,
-    server::oms::RefData const &ref_data,
-    std::string_view const &request_id,
-    std::string_view const &previous_request_id) {
+void OrderEntryWS1::operator()(Trace<server::oms::Cancel> const &event) {
   profile_.cancel_order([&]() {
-    auto &[trace_info, cancel_order] = event;
-    auto message =
-        protocol::json::Encoder::cancel_order_ws(encode_buffer_, cancel_order, order, ref_data, request_id, previous_request_id, account_.margin_mode);
+    auto message = protocol::json::Encoder::cancel_order_ws(encode_buffer_, event, account_.margin_mode);
     log::debug_info<2>(R"(message="{}")"sv, message);
     (*connection_).send_text(message);
   });
