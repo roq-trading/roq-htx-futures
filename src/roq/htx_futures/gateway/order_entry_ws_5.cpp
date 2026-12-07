@@ -197,9 +197,10 @@ void OrderEntryWS5::operator()(Trace<server::oms::Cancel> const &event) {
   });
 }
 
-void OrderEntryWS5::operator()(Trace<CancelAllOrders> const &event, std::string_view const &request_id) {
+void OrderEntryWS5::operator()(Trace<server::oms::CancelAll> const &event) {
   profile_.cancel_all_orders([&]() {
-    auto &[trace_info, cancel_all_orders] = event;
+    auto &[trace_info, cancel_all] = event;
+    auto &[cancel_all_orders, request_id] = cancel_all;
     auto helper = [&](auto &symbol) {
       auto message = protocol::json::Encoder::cancel_all_orders_ws_v5(encode_buffer_, cancel_all_orders, request_id, symbol);
       log::debug_info<2>(R"(message="{}")"sv, message);
