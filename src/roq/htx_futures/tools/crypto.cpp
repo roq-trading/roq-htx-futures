@@ -42,7 +42,6 @@ Crypto::Crypto(std::string_view const &key, std::string_view const &secret, std:
       mac_{secret}
 #endif
 {
-  log::warn(R"(DEBUG hostname="{}")"sv, hostname_);
 }
 
 std::string_view Crypto::create_ws_auth(std::string_view const &path, std::chrono::seconds now_utc) {

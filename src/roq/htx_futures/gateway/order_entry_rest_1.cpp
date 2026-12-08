@@ -233,8 +233,7 @@ void OrderEntryREST1::open_orders(TraceInfo const &trace_info) {
         .body = {},
         .quality_of_service = {},
     };
-    log::debug_info<2>("request={}"sv, request);
-    log::warn("request={}"sv, request);
+    log::debug("request={}"sv, request);
     auto callback = [this](auto &event, [[maybe_unused]] auto &request_id) { open_orders_ack(event); };
     (*connection_)(request, callback, "orders"sv);
   });
@@ -350,7 +349,7 @@ void OrderEntryREST1::create_order(Trace<server::oms::Create> const &event) {
         .body = body,
         .quality_of_service = {},
     };
-    log::debug_info<2>("request={}"sv, request);
+    log::debug("request={}"sv, request);
     auto callback = [this, user_id = order.user_id, order_id = order.order_id](auto &event, [[maybe_unused]] auto &request_id) {
       uint32_t version = 1;
       create_order_ack(event, user_id, order_id, version);
@@ -438,7 +437,7 @@ void OrderEntryREST1::cancel_order(Trace<server::oms::Cancel> const &event) {
         .body = body,
         .quality_of_service = {},
     };
-    log::debug_info<2>("request={}"sv, request);
+    log::debug("request={}"sv, request);
     auto callback = [this, user_id = order.user_id, order_id = order.order_id, version = cancel_order.version](auto &event, [[maybe_unused]] auto &request_id) {
       cancel_order_ack(event, user_id, order_id, version);
     };
@@ -548,7 +547,7 @@ void OrderEntryREST1::cancel_all_orders(Trace<server::oms::CancelAll> const &eve
           .body = body,
           .quality_of_service = {},
       };
-      log::debug_info<2>(R"(request="{}")"sv, request);
+      log::debug("request={}"sv, request);
       auto callback = [this](auto &event, auto &request_id) { cancel_all_orders_ack(event, request_id); };
       (*connection_)(request, callback, request_id);
       send_ack();

@@ -16,7 +16,6 @@ namespace {
 template <typename R>
 auto create_crypto(auto &config, auto &name, auto &uri) {
   using result_type = std::remove_cvref_t<R>;
-  log::warn(R"(DEBUG uri={})"sv, uri);
   return result_type{config.get_api_key(name), config.get_secret(name), uri.get_host()};
 }
 }  // namespace

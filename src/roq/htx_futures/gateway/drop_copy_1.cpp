@@ -698,8 +698,6 @@ void DropCopy1::send_pong(std::chrono::milliseconds timestamp) {
 
 void DropCopy1::send_login(TraceInfo const &trace_info) {
   auto message = account_.create_ws_auth(trace_info, auth_path_);
-  // log::warn("DEBUG {}"sv, message);
-  // log::debug(R"(message="{}")"sv, message);
   (*connection_).send_text(message);
 }
 

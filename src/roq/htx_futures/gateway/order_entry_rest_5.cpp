@@ -237,7 +237,7 @@ void OrderEntryREST5::get_open_orders(TraceInfo const &trace_info) {
         .body = {},
         .quality_of_service = {},
     };
-    log::debug_info<2>("request={}"sv, request);
+    log::debug("request={}"sv, request);
     auto callback = [this](auto &event, [[maybe_unused]] auto &request_id) { get_open_orders_ack(event); };
     (*connection_)(request, callback, "open_orders"sv);
   });
@@ -350,7 +350,6 @@ void OrderEntryREST5::get_order_info(
       return margin_mode;
     }();
     auto query = protocol::json::Encoder::create_order_info_query(encode_buffer_, client_order_id, external_order_id, symbol, margin_mode_2);
-    log::warn("DEBUG query={}"sv, query);
     auto query_2 = account_.create_query(trace_info, method, path, query);
     auto request = web::rest::Request{
         .method = method,
@@ -362,8 +361,7 @@ void OrderEntryREST5::get_order_info(
         .body = {},
         .quality_of_service = {},
     };
-    log::debug_info<2>("request={}"sv, request);
-    log::warn("DEBUG request={}"sv, request);
+    log::debug("request={}"sv, request);
     auto callback = [this, client_order_id = std::string{client_order_id}](auto &event, [[maybe_unused]] auto &request_id) {
       get_order_info_ack(event, client_order_id);
     };
@@ -378,7 +376,6 @@ void OrderEntryREST5::get_order_info_ack(Trace<web::rest::Response> const &event
       log::warn(R"(origin={}, error={}, status={}, text="{}")"sv, origin, error, status, text);
     };
     auto handle_success = [&](auto &body) {
-      log::warn("DEBUG {}"sv, body);
       protocol::json::OrderInfoAck5 order_info_ack{body, decode_buffer_};
       create_trace_and_dispatch_2(trace_info, order_info_ack, client_order_id);
     };
@@ -526,7 +523,7 @@ void OrderEntryREST5::create_order(Trace<server::oms::Create> const &event) {
         .body = body,
         .quality_of_service = {},
     };
-    log::debug_info<2>("request={}"sv, request);
+    log::debug("request={}"sv, request);
     auto callback = [this, user_id = order.user_id, order_id = order.order_id](auto &event, [[maybe_unused]] auto &request_id) {
       uint32_t version = 1;
       create_order_ack(event, user_id, order_id, version);
@@ -617,7 +614,7 @@ void OrderEntryREST5::cancel_order(Trace<server::oms::Cancel> const &event) {
         .body = body,
         .quality_of_service = {},
     };
-    log::debug_info<2>("request={}"sv, request);
+    log::debug("request={}"sv, request);
     auto callback = [this, user_id = order.user_id, order_id = order.order_id, version = cancel_order.version](auto &event, [[maybe_unused]] auto &request_id) {
       cancel_order_ack(event, user_id, order_id, version);
     };
@@ -728,7 +725,7 @@ void OrderEntryREST5::cancel_all_orders(Trace<server::oms::CancelAll> const &eve
           .body = body,
           .quality_of_service = {},
       };
-      log::debug_info<2>(R"(request="{}")"sv, request);
+      log::debug("request={}"sv, request);
       auto callback = [this](auto &event, auto &request_id) { cancel_all_orders_ack(event, request_id); };
       (*connection_)(request, callback, request_id);
       send_ack();
@@ -769,7 +766,6 @@ void OrderEntryREST5::cancel_all_orders_ack(Trace<web::rest::Response> const &ev
       send_ack(origin, status, error, text);
     };
     auto handle_success = [&](auto &body) {
-      log::warn(R"(DEBUG body="{}")"sv, body);
       protocol::json::CancelAllOrdersAck5 cancel_all_orders_ack{body, decode_buffer_};
       if (cancel_all_orders_ack.code == 200) {
         create_trace_and_dispatch_2(trace_info, cancel_all_orders_ack);
