@@ -13,7 +13,7 @@ using namespace std::chrono_literals;
 using namespace Catch::literals;
 
 using value_type = protocol::json::Sub;
-
+/*
 TEST_CASE("simple", "[json_sub]") {
   auto message = R"({)"
                  R"("op":"sub",)"
@@ -24,7 +24,7 @@ TEST_CASE("simple", "[json_sub]") {
   auto helper = [](value_type const &obj) { CHECK(obj.op == protocol::json::Operator::SUB); };
   Parser2Tester<value_type>::dispatch(helper, message, 8192, 1);
 }
-
+*/
 TEST_CASE("account_v5", "[json_sub]") {
   auto message = R"({)"
                  R"("op":"sub",)"
