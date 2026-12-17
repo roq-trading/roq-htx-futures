@@ -88,6 +88,14 @@
     },
     {
       "name": "enable_rpi"
+    },
+    {
+      "name": "min_order_volume",
+      "type": "std/double"
+    },
+    {
+      "name": "volume_precision",
+      "type": "std/int32"
     }
   ]
 }
