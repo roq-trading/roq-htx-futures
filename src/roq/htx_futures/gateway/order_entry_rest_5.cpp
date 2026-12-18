@@ -254,7 +254,7 @@ void OrderEntryREST5::get_open_orders_ack(Trace<web::rest::Response> const &even
       if (open_orders_ack.code == 200) {
         create_trace_and_dispatch_2(trace_info, open_orders_ack);
       } else {
-        auto error = map(open_orders_ack.code).template get<Error>();
+        auto error = map(open_orders_ack.code, open_orders_ack.message).template get<Error>();
         handle_error(Origin::EXCHANGE, RequestStatus::REJECTED, error, open_orders_ack.message);
       }
     };
@@ -557,7 +557,7 @@ void OrderEntryREST5::create_order_ack(Trace<web::rest::Response> const &event, 
       protocol::json::PlaceOrderAck5 place_order_ack{body, decode_buffer_};
       log::info<2>("place_order_ack={}"sv, place_order_ack);
       if (place_order_ack.code != 200) {
-        auto error = map(place_order_ack.code).template get<Error>();
+        auto error = map(place_order_ack.code, place_order_ack.message).template get<Error>();
         handle_error(Origin::EXCHANGE, RequestStatus::REJECTED, error, place_order_ack.message);
       } else if (shared_.settings.app.disable_strict_order_ack) {
         create_trace_and_dispatch_2(trace_info, place_order_ack, user_id, order_id, version);
@@ -647,7 +647,7 @@ void OrderEntryREST5::cancel_order_ack(Trace<web::rest::Response> const &event, 
       protocol::json::CancelOrderAck5 cancel_order_ack{body, decode_buffer_};
       log::info<2>("cancel_order_ack={}"sv, cancel_order_ack);
       if (cancel_order_ack.code != 200) {
-        auto error = map(cancel_order_ack.code).template get<Error>();
+        auto error = map(cancel_order_ack.code, cancel_order_ack.message).template get<Error>();
         handle_error(Origin::EXCHANGE, RequestStatus::REJECTED, error, cancel_order_ack.message);
       } else if (shared_.settings.app.disable_strict_order_ack) {
         create_trace_and_dispatch_2(trace_info, cancel_order_ack, user_id, order_id, version);
@@ -770,7 +770,7 @@ void OrderEntryREST5::cancel_all_orders_ack(Trace<web::rest::Response> const &ev
       if (cancel_all_orders_ack.code == 200) {
         create_trace_and_dispatch_2(trace_info, cancel_all_orders_ack);
       } else {
-        auto error = map(cancel_all_orders_ack.code).template get<Error>();
+        auto error = map(cancel_all_orders_ack.code, cancel_all_orders_ack.message).template get<Error>();
         handle_error(Origin::EXCHANGE, RequestStatus::REJECTED, error, cancel_all_orders_ack.message);
       }
     };

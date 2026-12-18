@@ -9,10 +9,6 @@ using namespace std::literals;
 namespace roq {
 
 namespace {
-server::tools::LogOnce LOG_ONCE{"Map"sv};
-}
-
-namespace {
 template <typename... Args>
 using Helper = detail::MapHelper<Args...>;
 }
@@ -23,33 +19,34 @@ using Helper = detail::MapHelper<Args...>;
 
 template <>
 template <>
-constexpr Helper<int32_t>::operator std::optional<roq::Error>() const {
-  auto value = std::get<0>(args_);
+constexpr Helper<int32_t, std::string_view>::operator std::optional<roq::Error>() const {
+  auto &[value, description] = args_;
   switch (value) {
     case 0:
       return Error::UNDEFINED;
     case 200:
       return Error::UNDEFINED;
-    case 1041:  // The amount has exceeded the limit (580000 Cont), please modify and place order again.
+    case 1'041:  // The amount has exceeded the limit (580000 Cont), please modify and place order again.
       return Error::INSUFFICIENT_FUNDS;
-    case 1047:  // "Insufficient margin available.
+    case 1'047:  // "Insufficient margin available.
       return Error::INSUFFICIENT_FUNDS;
-    case 1071:  // Repeated cancellation. Your order has been canceled.
+    case 1'071:  // Repeated cancellation. Your order has been canceled.
       return Error::TOO_LATE_TO_MODIFY_OR_CANCEL;
   }
-  LOG_ONCE("error_code"sv, value);
+  static server::tools::LogOnce LOG_ONCE{"error_code"sv};
+  LOG_ONCE(description, value);
   return Error::UNKNOWN;
 }
 
-static_assert(Helper{int32_t{0}} == roq::Error::UNDEFINED);
-static_assert(Helper{int32_t{200}} == roq::Error::UNDEFINED);
-static_assert(Helper{int32_t{1041}} == roq::Error::INSUFFICIENT_FUNDS);
-static_assert(Helper{int32_t{1047}} == roq::Error::INSUFFICIENT_FUNDS);
-static_assert(Helper{int32_t{1071}} == roq::Error::TOO_LATE_TO_MODIFY_OR_CANCEL);
+static_assert(Helper{int32_t{0}, ""sv} == roq::Error::UNDEFINED);
+static_assert(Helper{int32_t{200}, ""sv} == roq::Error::UNDEFINED);
+static_assert(Helper{int32_t{1'041}, ""sv} == roq::Error::INSUFFICIENT_FUNDS);
+static_assert(Helper{int32_t{1'047}, ""sv} == roq::Error::INSUFFICIENT_FUNDS);
+static_assert(Helper{int32_t{1'071}, ""sv} == roq::Error::TOO_LATE_TO_MODIFY_OR_CANCEL);
 
 template <>
 template <>
-std::optional<roq::Error> Map<int32_t>::helper() const {
+std::optional<roq::Error> Map<int32_t, std::string_view>::helper() const {
   return Helper{args_};
 }
 

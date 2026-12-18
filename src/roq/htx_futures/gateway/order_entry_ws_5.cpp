@@ -344,7 +344,7 @@ void OrderEntryWS5::operator()(Trace<protocol::json::Response5> const &event) {
           .side = {},
           .origin = Origin::EXCHANGE,
           .request_status = request_status,
-          .error = map(response.code),
+          .error = map(response.code, response.message),
           .text = response.message,
           .request_id = request_id,
           .external_account = {},
@@ -368,13 +368,13 @@ void OrderEntryWS5::operator()(Trace<protocol::json::Response5> const &event) {
         protocol::json::Response5Multiple data{response.data, decode_buffer_};
         for (auto &item : data.data) {
           if (item.code != 200) {
-            auto error = map(item.code).template get<Error>();
+            auto error = map(item.code, item.message).template get<Error>();
             helper(error, item.message, {}, item.client_order_id);
           }
         }
       } else {
         if (response.code != 200) {
-          auto error = map(response.code).template get<Error>();
+          auto error = map(response.code, response.message).template get<Error>();
           if (std::empty(response.data)) {
             helper(error, response.message, {}, {});
           } else if (shared_.settings.app.disable_strict_order_ack) {
